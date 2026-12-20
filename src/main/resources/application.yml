@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: card-display-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/cards_stage09
+    username: dev
+    password: dev123
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  liquibase:
+    change-log: classpath:db/changelog/changelog-master.yaml
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        max.block.ms: 1000
+        request.timeout.ms: 2000
+        linger.ms: 0
+        delivery.timeout.ms: 3000
+    consumer:
+      group-id: card-display-audit
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+server:
+  port: 8080
+
+cards:
+  expire-interval-ms: 60000
+  expire-initial-delay-ms: 60000
