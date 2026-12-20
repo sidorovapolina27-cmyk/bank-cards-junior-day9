@@ -2,6 +2,7 @@ package com.bank.cards.common;
 
 import com.bank.cards.card.CardNotFoundException;
 import com.bank.cards.card.CardOperationException;
+import com.bank.cards.card.InvalidPeriodException;
 import com.bank.cards.client.ClientNotFoundException;
 import com.bank.cards.limit.LimitAlreadyExistsException;
 import org.springframework.http.HttpStatus;
@@ -12,7 +13,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
 import java.util.List;
-
 /**
  * Единая обработка ошибок API: все ошибки отдаются в формате ErrorResponse.
  */
@@ -55,5 +55,10 @@ public class ApiExceptionHandler {
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message, List<String> details) {
         return ResponseEntity.status(status)
                 .body(new ErrorResponse(code, message, LocalDateTime.now(), details));
+    }
+
+    @ExceptionHandler(InvalidPeriodException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPeriod(InvalidPeriodException e) {
+        return build(HttpStatus.BAD_REQUEST, "INVALID_PERIOD", e.getMessage());
     }
 }

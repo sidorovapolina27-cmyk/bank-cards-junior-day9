@@ -1,5 +1,6 @@
 package com.bank.cards.card;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -19,4 +20,7 @@ public class CardShortDto {
     private final CardStatus status;
     private final String statusDisplayName;
     private final String productName;
+    @JsonProperty("isFavorite")
+    private final boolean isFavorite;
+
 }

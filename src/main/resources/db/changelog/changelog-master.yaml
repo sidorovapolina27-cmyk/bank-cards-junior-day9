@@ -102,3 +102,10 @@ databaseChangeLog:
         - sqlFile:
             path: 13-shedlock.sql
             relativeToChangelogFile: true
+  - changeSet:
+      id: 014-create-favorite-cards
+      author: 14-create-favorite-cards
+      changes:
+        - sqlFile:
+            path: 14-create-favorite-cards.sql
+            relativeToChangelogFile: true

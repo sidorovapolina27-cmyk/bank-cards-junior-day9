@@ -4,6 +4,8 @@ import com.bank.cards.client.ClientNotFoundException;
 import com.bank.cards.client.ClientRepository;
 import com.bank.cards.events.CardEventPublisher;
 import com.bank.cards.events.CardStatusChangedEvent;
+import com.bank.cards.favorite.FavoriteCard;
+import com.bank.cards.favorite.FavoriteCardRepository;
 import com.bank.cards.infra.CardNumberGenerator;
 import com.bank.cards.limit.CardLimit;
 import com.bank.cards.limit.CardLimitRepository;
@@ -12,18 +14,19 @@ import com.bank.cards.limit.LimitAlreadyExistsException;
 import com.bank.cards.limit.LimitDto;
 import com.bank.cards.limit.LimitMapper;
 import com.bank.cards.limit.LimitType;
-import com.bank.cards.transaction.Transaction;
-import com.bank.cards.transaction.TransactionDto;
-import com.bank.cards.transaction.TransactionMapper;
-import com.bank.cards.transaction.TransactionRepository;
+import com.bank.cards.transaction.*;
+import jakarta.transaction.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class CardService {
@@ -39,6 +42,7 @@ public class CardService {
     private final LimitMapper limitMapper;
     private final CardNumberGenerator cardNumberGenerator;
     private final CardEventPublisher cardEventPublisher;
+    private final FavoriteCardRepository favoriteCardRepository;
 
     public CardService(CardRepository cardRepository,
                        ClientRepository clientRepository,
@@ -48,7 +52,7 @@ public class CardService {
                        TransactionMapper transactionMapper,
                        LimitMapper limitMapper,
                        CardNumberGenerator cardNumberGenerator,
-                       CardEventPublisher cardEventPublisher) {
+                       CardEventPublisher cardEventPublisher, FavoriteCardRepository favoriteCardRepository) {
         this.cardRepository = cardRepository;
         this.clientRepository = clientRepository;
         this.transactionRepository = transactionRepository;
@@ -58,6 +62,7 @@ public class CardService {
         this.limitMapper = limitMapper;
         this.cardNumberGenerator = cardNumberGenerator;
         this.cardEventPublisher = cardEventPublisher;
+        this.favoriteCardRepository = favoriteCardRepository;
     }
 
     public CardDto getCard(long id) {
@@ -112,7 +117,14 @@ public class CardService {
         List<Card> cards = (status == null)
                 ? cardRepository.findByClientIdOrderByIdAsc(clientId)
                 : cardRepository.findByClientIdAndStatusOrderByIdAsc(clientId, status);
-        return cardMapper.toShortDtoList(cards);
+
+        Set<Long> favoriteCardIds = favoriteCardRepository.findAllByClientId(clientId).stream()
+                .map(FavoriteCard::getCardId)
+                .collect(Collectors.toSet());
+
+        return cards.stream()
+                .map(card -> cardMapper.toShortDto(card, favoriteCardIds.contains(card.getId())))
+                .toList();
     }
 
     public List<CardDto> getExpiringCards(long clientId, int days) {
@@ -288,5 +300,55 @@ public class CardService {
     private void publishStatusChange(Card card, CardStatus oldStatus) {
         cardEventPublisher.publish(new CardStatusChangedEvent(
                 card.getId(), oldStatus, card.getStatus(), LocalDateTime.now(), null));
+    }
+    public CardStatementDto getCardStatement(long cardId, LocalDateTime from, LocalDateTime to) {
+        if (from.isAfter(to)) {
+            throw new InvalidPeriodException("Дата начала периода (from) не может быть позже даты окончания (to)");
+        }
+
+        Card card = requireCard(cardId);
+
+        List<Transaction> transactions = transactionRepository
+                .findByCardIdAndOccurredAtBetweenOrderByOccurredAtDescIdDesc(cardId, from, to);
+
+        BigDecimal totalCredit = transactions.stream()
+                .filter(tx -> tx.getType() == TxType.CREDIT)
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalDebit = transactions.stream()
+                .filter(tx -> tx.getType() == TxType.DEBIT)
+                .map(Transaction::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+
+        String pan = card.getPan();
+        String maskedPan = "**** " + pan.substring(pan.length() - 4);
+        return new CardStatementDto(
+                card.getId(),
+                maskedPan,
+                card.getCardHolderName(),
+                card.getProductName(),
+                card.getCurrencyCode(),
+                from,
+                to,
+                transactionMapper.toDtoList(transactions),
+                totalCredit,
+                totalDebit,
+                transactions.size()
+        );
+    }
+
+    @Transactional
+    public boolean toggleFavorite(long cardId, long clientId) {
+        requireCard(cardId);
+
+        if (favoriteCardRepository.existsByClientIdAndCardId(clientId, cardId)) {
+            favoriteCardRepository.deleteByClientIdAndCardId(clientId, cardId);
+            return false;
+        } else {
+            favoriteCardRepository.save(new FavoriteCard(clientId, cardId));
+            return true;
+        }
     }
 }

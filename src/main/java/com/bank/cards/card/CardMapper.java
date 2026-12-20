@@ -38,6 +38,7 @@ public interface CardMapper {
 
     @Mapping(target = "maskedPan", expression = "java(\"**** \" + card.getPan().substring(card.getPan().length() - 4))")
     @Mapping(target = "statusDisplayName", source = "status", qualifiedByName = "statusDisplayName")
+    @Mapping(target = "isFavorite", constant = "false")
     CardShortDto toShortDto(Card card);
 
     List<CardShortDto> toShortDtoList(List<Card> cards);
@@ -63,4 +64,13 @@ public interface CardMapper {
     default String validFromText(LocalDate validFrom) {
         return validFrom == null ? "" : validFrom.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"));
     }
+
+    @Mapping(target = "id", source = "card.id")
+    @Mapping(target = "maskedPan", expression = "java(\"**** \" + card.getPan().substring(card.getPan().length() - 4))")
+    @Mapping(target = "status", source = "card.status")
+    @Mapping(target = "statusDisplayName", source = "card.status", qualifiedByName = "statusDisplayName")
+    @Mapping(target = "productName", source = "card.productName")
+    @Mapping(target = "isFavorite", source = "isFavorite")
+    CardShortDto toShortDto(Card card, boolean isFavorite);
+
 }
