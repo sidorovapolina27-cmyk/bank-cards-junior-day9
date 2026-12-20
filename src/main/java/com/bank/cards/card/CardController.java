@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -81,6 +82,21 @@ public class CardController {
     @GetMapping("/api/cards/{id}/limits")
     public List<LimitDto> getCardLimits(@PathVariable long id) {
         return cardService.getCardLimits(id);
+    }
+
+    @GetMapping("/api/cards/{id}/statement")
+    public CardStatementDto getCardStatement(@PathVariable long id,
+                                             @RequestParam LocalDateTime from,
+                                             @RequestParam LocalDateTime to) {
+        return cardService.getCardStatement(id, from, to);
+    }
+
+    @PostMapping("/api/cards/{id}/favorite")
+    public ResponseEntity<Map<String, Boolean>> toggleFavorite(@PathVariable long id,
+                                                               @RequestParam long clientId) {
+        boolean isFavorite = cardService.toggleFavorite(id, clientId);
+        HttpStatus status = isFavorite ? HttpStatus.CREATED : HttpStatus.OK;
+        return ResponseEntity.status(status).body(Map.of("favorite", isFavorite));
     }
 
     @PostMapping("/api/cards/{id}/limits")
